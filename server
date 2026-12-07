@@ -32,3 +32,31 @@ app.use(requestLogger);
 app.use(cors({ origin: CLIENT_ORIGIN }));
 
 app.use(express.json()); 
+
+
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+app.post('/api/auth/register', async (req, res) => {
+  const { email, password } = req.body ?? {};
+  if (typeof email !== 'string' || typeof password !== 'string') {
+    return res.status(400).json({ error: 'Email and password must be strings' });
+  }
+  if (!EMAIL_RE.test(email.trim())) {
+    return res.status(400).json({ error: 'Email format is not valid' });
+  }
+  if (password.length < 8) {
+    return res.status(400).json({ error: 'Password must be at least 8 characters' });
+  }
+  if (Buffer.byteLength(password, 'utf8') > 72) {
+    return res.status(400).json({ error: 'Password must be at most 72 bytes' });
+  }
+
+  const passwordHash = await bcrypt.hash(password, 12);
+  try {
+     const user = await User.create({ email, passwordHash });
+    res.status(201).json(user);
+  } catch (err) {
+    if (err.code === 11000) return res.status(409).json({ error: 'Email is already registered' });
+    throw err;
+  }
+});
