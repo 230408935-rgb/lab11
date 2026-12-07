@@ -82,3 +82,11 @@ app.post('/api/auth/login', async (req, res) => {
   });
   res.json({ token, user });
 });
+
+app.use('/api/me', requireAuth);
+app.use('/api/books', requireAuth);
+app.use('/api/stats', requireAuth);
+app.use('/api/authors', requireAuth);
+
+app.get('/api/me', (req, res) => res.json(req.user));
+
