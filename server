@@ -157,3 +157,20 @@ app.delete('/api/books/:id', validateId, async (req, res) => {
   if (!book) return res.status(404).json({ error: 'Book not found' });
   res.status(204).end();
 });
+
+
+app.get('/api/stats', async (req, res) => {
+  const owner = req.user._id;
+
+  const [total, byGenre, rated] = await Promise.all([
+    Book.countDocuments({ owner }),
+    Book.aggregate([{ $match: { owner } }, { $group: { _id: '$genre', count: { $sum: 1 } } }, { $sort: { _id: 1 } }]),
+    Book.aggregate([{ $match: { owner, rating: { $ne: null } } }, { $group: { _id: null, avg: { $avg: '$rating' }, n: { $sum: 1 } } }]),
+  ]);
+  res.json({
+    totalBooks: total,
+    byGenre: byGenre.map((g) => ({ genre: g._id, count: g.count })),
+    ratedBooks: rated[0]?.n ?? 0,
+    averageRating: rated[0] ? Number(rated[0].avg.toFixed(2)) : null,
+  });
+});
