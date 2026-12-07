@@ -60,3 +60,25 @@ app.post('/api/auth/register', async (req, res) => {
     throw err;
   }
 });
+
+app.post('/api/auth/login', async (req, res) => {
+  const { email, password } = req.body ?? {};
+  if (typeof email !== 'string' || typeof password !== 'string') {
+    return res.status(400).json({ error: 'Email and password must be strings' });
+  }
+
+  const user = await User.findOne({ email: email.trim().toLowerCase() }).select('+passwordHash');
+  const ok = await bcrypt.compare(password, user ? user.passwordHash : DUMMY_HASH);
+
+  if (!user || !ok) {
+    res.set('WWW-Authenticate', 'Bearer');
+    return res.status(401).json({ error: 'Invalid email or password' });
+  }
+
+  const token = jwt.sign({ role: user.role }, JWT_SECRET, {
+    algorithm: 'HS256',
+    subject: String(user._id),
+    expiresIn: JWT_EXPIRES_IN,
+  });
+  res.json({ token, user });
+});
