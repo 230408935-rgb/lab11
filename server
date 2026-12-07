@@ -22,3 +22,13 @@ if (!MONGODB_URI || !CLIENT_ORIGIN) {
   console.error('MONGODB_URI and CLIENT_ORIGIN must be set in server/.env');
   process.exit(1);
 }
+
+const DUMMY_HASH = await bcrypt.hash('dummy-password-for-timing', 12);
+
+const app = express();
+
+app.use(requestLogger); 
+
+app.use(cors({ origin: CLIENT_ORIGIN }));
+
+app.use(express.json()); 
