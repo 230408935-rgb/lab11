@@ -174,3 +174,48 @@ app.get('/api/stats', async (req, res) => {
     averageRating: rated[0] ? Number(rated[0].avg.toFixed(2)) : null,
   });
 });
+
+app.get('/api/authors', async (req, res) => {
+  res.json(await Author.find().sort({ name: 1 }));
+});
+
+app.get('/api/authors/:id', validateId, async (req, res) => {
+  const author = await Author.findById(req.params.id);
+  if (!author) return res.status(404).json({ error: 'Author not found' });
+  res.json(author);
+});
+
+app.post('/api/authors', async (req, res) => {
+  try {
+    const author = await Author.create({ name: req.body?.name });
+    res.status(201).json(author);
+  } catch (err) {
+    if (err.code === 11000) return res.status(409).json({ error: 'Author already exists' });
+    throw err;
+  }
+});
+
+app.patch('/api/authors/:id', requireRole('admin'), validateId, async (req, res) => {
+  try {
+    const author = await Author.findByIdAndUpdate(
+      req.params.id,
+      { name: req.body?.name },
+      { new: true, runValidators: true }
+    );
+    if (!author) return res.status(404).json({ error: 'Author not found' });
+    res.json(author);
+  } catch (err) {
+    if (err.code === 11000) return res.status(409).json({ error: 'Author already exists' });
+    throw err;
+  }
+});
+
+app.delete('/api/authors/:id', requireRole('admin'), validateId, async (req, res) => {
+
+    if (await Book.exists({ author: req.params.id })) {
+    return res.status(409).json({ error: 'Author still has books' });
+  }
+  const author = await Author.findByIdAndDelete(req.params.id);
+  if (!author) return res.status(404).json({ error: 'Author not found' });
+  res.status(204).end();
+});
