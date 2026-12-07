@@ -132,4 +132,28 @@ async function updateBook(req, res, replace) {
     return res.status(400).json({ error: 'Author does not exist' });
   }
   const update = replace
-    ? { ...data, rating: data.rating ?? null, tags: data.tags ?? [] }
+    ? { ...data, rating: data.rating ?? null, tags: data.tags ?? [] 
+        
+        : data;
+  try {
+    const book = await Book.findOneAndUpdate(
+      { _id: req.params.id, owner: req.user._id },
+      update,
+      { new: true, runValidators: true }
+    ).populate('author');
+    if (!book) return res.status(404).json({ error: 'Book not found' });
+    res.json(book);
+  } catch (err) {
+    if (err.code === 11000) return res.status(409).json({ error: 'You already have this book' });
+    throw err;
+  }
+}
+
+app.put('/api/books/:id', validateId, (req, res) => updateBook(req, res, true));
+app.patch('/api/books/:id', validateId, (req, res) => updateBook(req, res, false));
+
+app.delete('/api/books/:id', validateId, async (req, res) => {
+  const book = await Book.findOneAndDelete({ _id: req.params.id, owner: req.user._id });
+  if (!book) return res.status(404).json({ error: 'Book not found' });
+  res.status(204).end();
+});
