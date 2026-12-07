@@ -90,3 +90,46 @@ app.use('/api/authors', requireAuth);
 
 app.get('/api/me', (req, res) => res.json(req.user));
 
+const BOOK_FIELDS = ['title', 'author', 'genre', 'rating', 'tags'];
+
+function pickBookFields(body) {
+  const out = {};
+  for (const key of BOOK_FIELDS) if (body && body[key] !== undefined) out[key] = body[key];
+  return out;
+  }
+
+async function authorExists(id) {
+  return mongoose.isValidObjectId(id) && (await Author.exists({ _id: id }));
+}
+
+app.get('/api/books', async (req, res) => {
+  const books = await Book.find({ owner: req.user._id }).populate('author').sort({ createdAt: -1 });
+  res.json(books);
+});
+
+app.get('/api/books/:id', validateId, async (req, res) => {
+  const book = await Book.findOne({ _id: req.params.id, owner: req.user._id }).populate('author');
+  if (!book) return res.status(404).json({ error: 'Book not found' });
+  res.json(book);
+});
+
+app.post('/api/books', async (req, res) => {
+  const data = pickBookFields(req.body);
+  if (!(await authorExists(data.author))) return res.status(400).json({ error: 'Author does not exist' });
+  try {
+    const book = await Book.create({ ...data, owner: req.user._id });
+    await book.populate('author');
+    res.status(201).json(book);
+  } catch (err) {
+    if (err.code === 11000) return res.status(409).json({ error: 'You already have this book' });
+    throw err;
+  }
+});
+
+async function updateBook(req, res, replace) {
+  const data = pickBookFields(req.body);
+  if (data.author !== undefined && !(await authorExists(data.author))) {
+    return res.status(400).json({ error: 'Author does not exist' });
+  }
+  const update = replace
+    ? { ...data, rating: data.rating ?? null, tags: data.tags ?? [] }
