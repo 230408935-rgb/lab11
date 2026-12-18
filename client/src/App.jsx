@@ -1,0 +1,3 @@
+import React from 'react';import {BrowserRouter,Routes,Route,Navigate} from 'react-router-dom';import {AuthProvider,useAuth} from './AuthContext.jsx';import ProtectedRoute from './ProtectedRoute.jsx';import LoginPage from './pages/LoginPage.jsx';import BooksPage from './pages/BooksPage.jsx';
+function Home(){const {token}=useAuth();return token?<ProtectedRoute><BooksPage/></ProtectedRoute>:<Navigate to="/login" replace/>;}
+export default function App(){return <AuthProvider><BrowserRouter><Routes><Route path="/login" element={<LoginPage/>}/><Route path="/" element={<Home/>}/><Route path="*" element={<Navigate to="/" replace/>}/></Routes></BrowserRouter></AuthProvider>;}
